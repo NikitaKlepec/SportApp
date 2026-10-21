@@ -6,6 +6,19 @@ import { Category, MuscleGroup, Tag } from '../types'
 import MuscleDiagram from '../components/MuscleDiagram'
 import ImagePositioner, { ImagePositionerHandle } from '../components/ImagePositioner'
 
+/**
+ * Путь файла в хранилище. Оригинальное имя файла использовать нельзя:
+ * Supabase Storage отклоняет ключи с символами вне ASCII (русские буквы,
+ * типографские кавычки ’ и т.п.) с ошибкой "Invalid key". Поэтому имя
+ * формируем сами, а от оригинала берём только расширение.
+ */
+function safeStoragePath(userId: string, file: File, fallbackExt: string) {
+  const m = file.name.match(/\.([A-Za-z0-9]{1,5})$/)
+  const ext = (m ? m[1] : fallbackExt).toLowerCase()
+  const rand = Math.random().toString(36).slice(2, 8)
+  return `${userId}/${Date.now()}-${rand}.${ext}`
+}
+
 export default function ExerciseForm() {
   const { id } = useParams() // если есть id — режим редактирования
   const navigate = useNavigate()
@@ -89,7 +102,7 @@ export default function ExerciseForm() {
     setNewTagName('')
   }
 
-  // Объединённые зоны подсветки на диаграмме тела по всем выбранным группам
+  // Выбранные группы мышц, каждая со своим цветом, — для диаграммы тела
   const activeGroups = muscleGroups
     .filter((g) => selectedMuscleGroupIds.includes(g.id))
     .map((g) => ({ svgRegionIds: g.svg_region_ids, color: g.color }))
@@ -112,7 +125,7 @@ export default function ExerciseForm() {
 
     if (imageFile) {
       const croppedFile = (await positionerRef.current?.getCroppedFile()) ?? imageFile
-      const path = `${userId}/${Date.now()}-${croppedFile.name}`
+      const path = safeStoragePath(userId, croppedFile, 'jpg')
       const { data, error } = await supabase.storage.from('exercise-media').upload(path, croppedFile)
       if (error) {
         setSaving(false)
@@ -123,7 +136,7 @@ export default function ExerciseForm() {
     }
 
     if (videoSource === 'upload' && videoFile) {
-      const path = `${userId}/${Date.now()}-${videoFile.name}`
+      const path = safeStoragePath(userId, videoFile, 'mp4')
       const { data, error } = await supabase.storage.from('exercise-media').upload(path, videoFile)
       if (error) {
         setSaving(false)
@@ -216,10 +229,7 @@ export default function ExerciseForm() {
               )
             })}
           </div>
-          <MuscleDiagram
-            className="w-full max-w-xs mx-auto"
-            activeGroups={activeGroups}
-          />
+          <MuscleDiagram className="w-full max-w-xs mx-auto" activeGroups={activeGroups} />
         </div>
 
         <div>

@@ -3,6 +3,8 @@ import { ProgramExercise } from '../types'
 
 /** Упражнение в плане дня + к какой части (программе) оно относится */
 export type PlanItem = ProgramExercise & {
+  /** длительность подхода в секундах; если задана — упражнение «на время» */
+  duration_seconds?: number | null
   sectionIndex: number
   sectionName: string
 }

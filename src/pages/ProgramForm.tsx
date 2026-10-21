@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { ProgramExercise } from '../types'
+import { describeTarget } from '../lib/format'
 
-// Для выпадающего списка в конструкторе нужны только id и название —
-// полный тип Exercise (с группами мышц/категориями/тегами) тут не нужен.
+// В программе упражнение задаётся либо повторениями, либо длительностью
+type Item = ProgramExercise & { duration_seconds?: number | null }
+
+// Для выпадающего списка нужны только id и название
 interface ExerciseOption {
   id: string
   name: string
@@ -19,16 +22,23 @@ export default function ProgramForm() {
   const [programId, setProgramId] = useState<string | null>(id ?? null)
   const [nameError, setNameError] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const [allExercises, setAllExercises] = useState<ExerciseOption[]>([])
-  const [items, setItems] = useState<ProgramExercise[]>([])
+  const [items, setItems] = useState<Item[]>([])
 
   // Поля формы добавления нового упражнения в программу
   const [selectedExerciseId, setSelectedExerciseId] = useState('')
+  const [mode, setMode] = useState<'reps' | 'time'>('reps')
   const [sets, setSets] = useState(3)
   const [reps, setReps] = useState(12)
+  const [minutes, setMinutes] = useState(1)
+  const [seconds, setSeconds] = useState(0)
   const [weight, setWeight] = useState<string>('')
   const [restSeconds, setRestSeconds] = useState(60)
+
+  const durationTotal = Math.max(0, minutes) * 60 + Math.max(0, seconds)
+  const canAdd = !!selectedExerciseId && (mode === 'reps' || durationTotal > 0)
 
   useEffect(() => {
     supabase.from('exercises').select('id, name').order('name').then(({ data }) => {
@@ -53,7 +63,7 @@ export default function ProgramForm() {
       .select('*, exercise:exercises(*)')
       .eq('program_id', pid)
       .order('order_index')
-    setItems((data as unknown as ProgramExercise[]) ?? [])
+    setItems((data as unknown as Item[]) ?? [])
   }
 
   // Создание новой программы — только по явному нажатию кнопки
@@ -95,23 +105,33 @@ export default function ProgramForm() {
   }
 
   async function addExercise() {
-    if (!selectedExerciseId || !programId) return
+    if (!canAdd || !programId) return
+    setError(null)
 
-    const { data } = await supabase
+    // следующий порядковый номер = максимальный + 1 (после удалений в нумерации бывают пропуски)
+    const nextIndex = items.length > 0 ? Math.max(...items.map((i) => i.order_index)) + 1 : 0
+
+    const { data, error } = await supabase
       .from('program_exercises')
       .insert({
         program_id: programId,
         exercise_id: selectedExerciseId,
         sets,
-        reps,
+        reps: mode === 'time' ? 0 : reps,
+        // поле передаём только для упражнений «на время»
+        ...(mode === 'time' ? { duration_seconds: durationTotal } : {}),
         weight: weight ? Number(weight) : null,
         rest_seconds: restSeconds,
-        order_index: items.length,
+        order_index: nextIndex,
       })
       .select('*, exercise:exercises(*)')
       .single()
 
-    if (data) setItems((prev) => [...prev, data as unknown as ProgramExercise])
+    if (error || !data) {
+      setError(`Не удалось добавить упражнение: ${error?.message ?? 'неизвестная ошибка'}`)
+      return
+    }
+    setItems((prev) => [...prev, data as unknown as Item])
     setSelectedExerciseId('')
     setWeight('')
   }
@@ -134,6 +154,11 @@ export default function ProgramForm() {
     )
   }
 
+  const segmentClass = (active: boolean) =>
+    `flex-1 text-sm px-3 py-2 rounded-sm border transition-colors ${
+      active ? 'bg-ink border-ink text-white' : 'bg-surface border-line text-muted hover:text-ink'
+    }`
+
   return (
     <div className="max-w-2xl">
       <h1 className="text-2xl font-semibold mb-6">
@@ -145,7 +170,10 @@ export default function ProgramForm() {
           <label className="block text-sm mb-1">Название программы</label>
           <input
             value={name}
-            onChange={(e) => { setName(e.target.value); if (nameError) setNameError(false) }}
+            onChange={(e) => {
+              setName(e.target.value)
+              if (nameError) setNameError(false)
+            }}
             placeholder="напр. Ноги и пресс"
             className={`w-full border rounded-sm px-3 py-2 bg-base ${nameError ? 'border-red-500' : 'border-line'}`}
           />
@@ -177,11 +205,7 @@ export default function ProgramForm() {
               Создать программу
             </button>
           )}
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="text-sm text-muted hover:text-ink px-2"
-          >
+          <button type="button" onClick={handleCancel} className="text-sm text-muted hover:text-ink px-2">
             Отмена
           </button>
           {justSaved && <span className="text-xs text-green-600">Сохранено</span>}
@@ -203,16 +227,15 @@ export default function ProgramForm() {
               {items.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between bg-surface border border-line rounded-sm p-3"
+                  className="flex items-center justify-between gap-3 bg-surface border border-line rounded-sm p-3"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <span className="font-medium">{item.exercise?.name}</span>
                     <span className="text-xs text-muted ml-2">
-                      {item.sets}×{item.reps}
-                      {item.weight ? ` · ${item.weight} кг` : ''} · отдых {item.rest_seconds} сек
+                      {describeTarget(item)} · отдых {item.rest_seconds} сек
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-sm">
+                  <div className="flex items-center gap-2 text-sm shrink-0">
                     <button onClick={() => move(idx, -1)} className="text-muted hover:text-ink" title="Выше">↑</button>
                     <button onClick={() => move(idx, 1)} className="text-muted hover:text-ink" title="Ниже">↓</button>
                     <button onClick={() => removeItem(item.id)} className="text-red-600 hover:underline">Убрать</button>
@@ -236,6 +259,18 @@ export default function ProgramForm() {
                 ))}
               </select>
 
+              <div className="sm:col-span-2">
+                <span className="block text-xs text-muted mb-1">Как выполняется</span>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setMode('reps')} className={segmentClass(mode === 'reps')}>
+                    На повторения
+                  </button>
+                  <button type="button" onClick={() => setMode('time')} className={segmentClass(mode === 'time')}>
+                    На время
+                  </button>
+                </div>
+              </div>
+
               <label className="text-xs text-muted">
                 Подходы
                 <input
@@ -246,16 +281,46 @@ export default function ProgramForm() {
                   className="w-full border border-line rounded-sm px-3 py-2 bg-surface mt-1"
                 />
               </label>
-              <label className="text-xs text-muted">
-                Повторения
-                <input
-                  type="number"
-                  min={1}
-                  value={reps}
-                  onChange={(e) => setReps(Number(e.target.value))}
-                  className="w-full border border-line rounded-sm px-3 py-2 bg-surface mt-1"
-                />
-              </label>
+
+              {mode === 'reps' ? (
+                <label className="text-xs text-muted">
+                  Повторения
+                  <input
+                    type="number"
+                    min={1}
+                    value={reps}
+                    onChange={(e) => setReps(Number(e.target.value))}
+                    className="w-full border border-line rounded-sm px-3 py-2 bg-surface mt-1"
+                  />
+                </label>
+              ) : (
+                <div className="text-xs text-muted">
+                  Время на один подход
+                  <div className="grid grid-cols-2 gap-2 mt-1">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={minutes}
+                        onChange={(e) => setMinutes(Number(e.target.value))}
+                        className="w-full border border-line rounded-sm px-3 py-2 bg-surface"
+                      />
+                      <span>мин</span>
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={seconds}
+                        onChange={(e) => setSeconds(Number(e.target.value))}
+                        className="w-full border border-line rounded-sm px-3 py-2 bg-surface"
+                      />
+                      <span>сек</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
               <label className="text-xs text-muted">
                 Вес, кг (необязательно)
                 <input
@@ -277,20 +342,27 @@ export default function ProgramForm() {
                 />
               </label>
             </div>
+
+            {mode === 'time' && durationTotal === 0 && (
+              <p className="text-xs text-red-600 mb-3">Укажите время больше нуля.</p>
+            )}
+            {error && (
+              <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-sm px-3 py-2 mb-3">
+                {error}
+              </p>
+            )}
+
             <button
               type="button"
               onClick={addExercise}
-              disabled={!selectedExerciseId}
+              disabled={!canAdd}
               className="bg-ink text-white px-4 py-2 rounded-sm text-sm hover:opacity-90 disabled:opacity-50"
             >
               Добавить в программу
             </button>
           </div>
 
-          <button
-            onClick={() => navigate('/programs')}
-            className="mt-6 text-sm text-muted hover:text-ink"
-          >
+          <button onClick={() => navigate('/programs')} className="mt-6 text-sm text-muted hover:text-ink">
             ← Готово, вернуться к списку программ
           </button>
         </>

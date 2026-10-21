@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchDayPlan, DayPlan } from '../lib/dayPlan'
 import { localDateStr } from '../lib/dates'
+import { describeTarget } from '../lib/format'
 
 export default function Home() {
   const [plan, setPlan] = useState<DayPlan | null>(null)
@@ -62,8 +63,7 @@ export default function Home() {
                     <li key={`${si}-${item.id}`} className="flex justify-between gap-3 text-sm border-b border-line pb-2">
                       <span>{item.exercise?.name}</span>
                       <span className="text-muted shrink-0">
-                        {item.sets}×{item.reps}
-                        {item.weight ? ` · ${item.weight} кг` : ''}
+                        {describeTarget(item)}
                       </span>
                     </li>
                   ))}
