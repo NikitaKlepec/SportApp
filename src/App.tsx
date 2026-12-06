@@ -9,6 +9,7 @@ import ExerciseDetail from './pages/ExerciseDetail'
 import ExerciseForm from './pages/ExerciseForm'
 import Programs from './pages/Programs'
 import ProgramForm from './pages/ProgramForm'
+import ProgramView from './pages/ProgramView'
 import WorkoutTemplates from './pages/WorkoutTemplates'
 import WorkoutTemplateForm from './pages/WorkoutTemplateForm'
 import Workout from './pages/Workout'
@@ -40,7 +41,8 @@ function Routed() {
                 <Route path="/exercises/:id/edit" element={<ExerciseForm />} />
                 <Route path="/programs" element={<Programs />} />
                 <Route path="/programs/new" element={<ProgramForm />} />
-                <Route path="/programs/:id" element={<ProgramForm />} />
+                <Route path="/programs/:id" element={<ProgramView />} />
+                <Route path="/programs/:id/edit" element={<ProgramForm />} />
                 <Route path="/templates" element={<WorkoutTemplates />} />
                 <Route path="/templates/new" element={<WorkoutTemplateForm />} />
                 <Route path="/templates/:id" element={<WorkoutTemplateForm />} />

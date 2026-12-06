@@ -68,17 +68,17 @@ export default function Programs() {
             return (
               <div
                 key={p.id}
-                className="flex items-center justify-between bg-surface border border-line rounded-sm p-4"
+                className="flex items-center justify-between gap-3 bg-surface border border-line rounded-sm hover:shadow-sm transition-shadow"
               >
-                <div>
-                  <h3 className="font-medium">{p.name}</h3>
+                <Link to={`/programs/${p.id}`} className="flex-1 min-w-0 p-4">
+                  <h3 className="font-medium break-words">{p.name}</h3>
                   <span className="text-xs text-muted">
                     {n} {exercisesWord(n)}
                   </span>
-                  {p.notes && <p className="text-xs text-muted mt-1">{p.notes}</p>}
-                </div>
-                <div className="flex gap-3 text-sm">
-                  <Link to={`/programs/${p.id}`} className="text-ink hover:underline">
+                  {p.notes && <p className="text-xs text-muted mt-1 break-words">{p.notes}</p>}
+                </Link>
+                <div className="flex gap-3 text-sm pr-4 shrink-0">
+                  <Link to={`/programs/${p.id}/edit`} className="text-ink hover:underline">
                     Изменить
                   </Link>
                   <button onClick={() => deleteProgram(p.id)} className="text-red-600 hover:underline">

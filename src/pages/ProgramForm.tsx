@@ -84,7 +84,7 @@ export default function ProgramForm() {
       .single()
     if (error || !data) return
     setProgramId(data.id)
-    navigate(`/programs/${data.id}`, { replace: true })
+    navigate(`/programs/${data.id}/edit`, { replace: true })
   }
 
   // Сохранение изменений названия/заметок уже существующей программы
