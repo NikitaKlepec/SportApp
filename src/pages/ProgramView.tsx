@@ -79,7 +79,7 @@ export default function ProgramView() {
               >
                 {/* пропорции 16:9 — как у фото, подготовленного в редакторе, чтобы ничего не обрезалось */}
                 <div
-                  className="w-28 shrink-0 bg-base rounded-sm overflow-hidden"
+                  className="w-[168px] shrink-0 bg-base rounded-sm overflow-hidden"
                   style={{ aspectRatio: '16 / 9' }}
                 >
                   {item.exercise?.image_url ? (
